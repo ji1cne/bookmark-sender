@@ -64,31 +64,45 @@
   </div>
 
   <script>
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./service-worker.js");
-    }
-
     function showData(data) {
       document.getElementById("title").value = data.title || "";
       document.getElementById("text").value = data.text || "";
       document.getElementById("url").value = data.url || "";
+
       document.getElementById("status").textContent =
         "共有データを受信しました！";
     }
 
-    navigator.serviceWorker?.addEventListener("message", event => {
-      if (event.data?.type === "SHARED_DATA") {
-        showData(event.data.data);
-      }
-    });
+    const params = new URLSearchParams(location.search);
+
+    if (
+      params.has("title") ||
+      params.has("text") ||
+      params.has("url")
+    ) {
+      showData({
+        title: params.get("title"),
+        text: params.get("text"),
+        url: params.get("url")
+      });
+
+      history.replaceState({}, "", location.pathname);
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./service-worker.js")
+        .catch(error => {
+          document.getElementById("status").textContent =
+            "Service Worker登録エラー: " + error;
+        });
+    }
 
     document.getElementById("test").addEventListener("click", () => {
-      const data = {
+      showData({
         title: document.getElementById("title").value,
         text: document.getElementById("text").value,
         url: document.getElementById("url").value
-      };
-      showData(data);
+      });
     });
   </script>
 </body>
