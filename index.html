@@ -79,8 +79,6 @@
     <label>共有URL</label>
     <textarea id="url" rows="3"></textarea>
 
-    <button id="test">受信データを確認</button>
-
     <button id="resolve">① 座標を取得</button>
 
     <div class="result" id="result">
@@ -165,14 +163,6 @@
         status.textContent = "Service Worker登録エラー: " + error;
       });
   }
-
-  document.getElementById("test").addEventListener("click", () => {
-    showData({
-      title: titleInput.value,
-      text: textInput.value,
-      url: urlInput.value
-    });
-  });
 
   resolveButton.addEventListener("click", async () => {
     try {
