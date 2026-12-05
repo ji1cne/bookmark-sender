@@ -64,14 +64,27 @@
   </div>
 
   <script>
-    function showData(data) {
-      document.getElementById("title").value = data.title || "";
-      document.getElementById("text").value = data.text || "";
-      document.getElementById("url").value = data.url || "";
+    
+function showData(data) {
+  const title = data.title || "";
+  const text = data.text || "";
+  const originalUrl = data.url || "";
 
-      document.getElementById("status").textContent =
-        "共有データを受信しました！";
-    }
+  // 共有テキストからGoogle MapsのURLを探す
+  const match = text.match(/https?:\/\/[^\s]+/);
+
+  const sharedUrl = originalUrl || (match ? match[0] : "");
+
+  document.getElementById("title").value = title;
+  document.getElementById("text").value = text;
+  document.getElementById("url").value = sharedUrl;
+
+  document.getElementById("status").textContent =
+    sharedUrl
+      ? "共有データを受信しました！URLも取得済み"
+      : "共有データを受信しました（URLなし）";
+}
+
 
     const params = new URLSearchParams(location.search);
 
