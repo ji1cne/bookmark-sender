@@ -13,9 +13,9 @@
       background: #101820;
       color: white;
       margin: 0;
-      padding: 24px;
+      padding: 20px;
     }
-    h1 { font-size: 24px; }
+    h1 { font-size: 23px; }
     .card {
       background: #202d38;
       padding: 18px;
@@ -35,21 +35,41 @@
     button {
       width: 100%;
       padding: 15px;
-      margin-top: 20px;
+      margin-top: 18px;
       border: 0;
       border-radius: 8px;
       background: #20a875;
       color: white;
       font-size: 17px;
     }
-    .small { color: #b8c5ce; font-size: 13px; }
+    button:disabled {
+      background: #58636b;
+    }
+    .small {
+      color: #b8c5ce;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .result {
+      background: #14232d;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 15px;
+      line-height: 1.8;
+    }
   </style>
 </head>
 <body>
   <h1>Navit Bookmark Sender</h1>
-  <p class="small">Google Maps共有データ受信テスト</p>
+  <p class="small">Google Maps → Navit ブックマーク転送</p>
 
   <div class="card">
+    <label>FZ-M1サーバー接続先</label>
+    <input id="server" placeholder="http://FZ-M1のIPアドレス:8080">
+    <p class="small">
+      例：http://10.55.2.21:8080
+    </p>
+
     <label>地点名</label>
     <input id="title" placeholder="地点名">
 
@@ -60,63 +80,180 @@
     <textarea id="url" rows="3"></textarea>
 
     <button id="test">受信データを確認</button>
+
+    <button id="resolve">① 座標を取得</button>
+
+    <div class="result" id="result">
+      緯度：未取得<br>
+      経度：未取得
+    </div>
+
+    <button id="register" disabled>② Navitに登録</button>
+
     <p id="status" class="small">共有データ待機中</p>
   </div>
 
-  <script>
-    
-function showData(data) {
-  const title = data.title || "";
-  const text = data.text || "";
-  const originalUrl = data.url || "";
+<script>
+  const serverInput = document.getElementById("server");
+  const titleInput = document.getElementById("title");
+  const textInput = document.getElementById("text");
+  const urlInput = document.getElementById("url");
+  const status = document.getElementById("status");
+  const result = document.getElementById("result");
+  const resolveButton = document.getElementById("resolve");
+  const registerButton = document.getElementById("register");
 
-  // 共有テキストからGoogle MapsのURLを探す
-  const match = text.match(/https?:\/\/[^\s]+/);
+  let coordinates = null;
 
-  const sharedUrl = originalUrl || (match ? match[0] : "");
+  // 接続先は端末内に保存。公開ソースには書かない
+  serverInput.value = localStorage.getItem("navitServer") || "";
 
-  document.getElementById("title").value = title;
-  document.getElementById("text").value = text;
-  document.getElementById("url").value = sharedUrl;
+  serverInput.addEventListener("change", () => {
+    localStorage.setItem("navitServer", serverInput.value.trim());
+  });
 
-  document.getElementById("status").textContent =
-    sharedUrl
+  function getServer() {
+    const value = serverInput.value.trim().replace(/\/+$/, "");
+    if (!value) {
+      throw new Error("FZ-M1の接続先を入力してください");
+    }
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("接続先URLが正しくありません");
+    }
+    return value;
+  }
+
+  function showData(data) {
+    const title = data.title || "";
+    const text = data.text || "";
+    const originalUrl = data.url || "";
+    const match = text.match(/https?:\/\/[^\s]+/);
+    const sharedUrl = originalUrl || (match ? match[0] : "");
+
+    titleInput.value = title;
+    textInput.value = text;
+    urlInput.value = sharedUrl;
+
+    clearCoordinates();
+
+    status.textContent = sharedUrl
       ? "共有データを受信しました！URLも取得済み"
       : "共有データを受信しました（URLなし）";
-}
+  }
 
+  function clearCoordinates() {
+    coordinates = null;
+    registerButton.disabled = true;
+    result.innerHTML = "緯度：未取得<br>経度：未取得";
+  }
 
-    const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams(location.search);
 
-    if (
-      params.has("title") ||
-      params.has("text") ||
-      params.has("url")
-    ) {
-      showData({
-        title: params.get("title"),
-        text: params.get("text"),
-        url: params.get("url")
-      });
-
-      history.replaceState({}, "", location.pathname);
-    }
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./service-worker.js")
-        .catch(error => {
-          document.getElementById("status").textContent =
-            "Service Worker登録エラー: " + error;
-        });
-    }
-
-    document.getElementById("test").addEventListener("click", () => {
-      showData({
-        title: document.getElementById("title").value,
-        text: document.getElementById("text").value,
-        url: document.getElementById("url").value
-      });
+  if (params.has("title") || params.has("text") || params.has("url")) {
+    showData({
+      title: params.get("title"),
+      text: params.get("text"),
+      url: params.get("url")
     });
-  </script>
+    history.replaceState({}, "", location.pathname);
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./service-worker.js")
+      .catch(error => {
+        status.textContent = "Service Worker登録エラー: " + error;
+      });
+  }
+
+  document.getElementById("test").addEventListener("click", () => {
+    showData({
+      title: titleInput.value,
+      text: textInput.value,
+      url: urlInput.value
+    });
+  });
+
+  resolveButton.addEventListener("click", async () => {
+    try {
+      clearCoordinates();
+      resolveButton.disabled = true;
+      status.textContent = "Google Mapsの座標を取得中...";
+
+      const server = getServer();
+      const response = await fetch(server + "/api/resolve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          url: urlInput.value.trim()
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.message || "座標取得に失敗しました");
+      }
+
+      coordinates = {
+        lat: data.lat,
+        lon: data.lon
+      };
+
+      result.innerHTML =
+        "緯度：<strong>" + data.lat + "</strong><br>" +
+        "経度：<strong>" + data.lon + "</strong>";
+
+      registerButton.disabled = false;
+      status.textContent = "座標取得成功！内容を確認してください。";
+
+    } catch (error) {
+      status.textContent =
+        "座標取得エラー：" + error.message +
+        "（ブラウザの通信制限の可能性もあります）";
+    } finally {
+      resolveButton.disabled = false;
+    }
+  });
+
+  registerButton.addEventListener("click", async () => {
+    if (!coordinates) return;
+
+    try {
+      registerButton.disabled = true;
+      status.textContent = "Navitへ登録中...";
+
+      const server = getServer();
+      const response = await fetch(server + "/api/bookmark", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name: titleInput.value.trim(),
+          lat: coordinates.lat,
+          lon: coordinates.lon
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.message || "登録に失敗しました");
+      }
+
+      status.textContent = "登録成功！ " + data.message;
+
+    } catch (error) {
+      status.textContent = "登録エラー：" + error.message;
+      registerButton.disabled = false;
+    }
+  });
+
+  titleInput.addEventListener("input", clearCoordinates);
+  urlInput.addEventListener("input", clearCoordinates);
+</script>
 </body>
 </html>
