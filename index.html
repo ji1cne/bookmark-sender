@@ -73,9 +73,6 @@
     <label>地点名</label>
     <input id="title" placeholder="地点名">
 
-    <label>共有テキスト</label>
-    <textarea id="text" rows="3"></textarea>
-
     <label>共有URL</label>
     <textarea id="url" rows="3"></textarea>
 
@@ -94,7 +91,6 @@
 <script>
   const serverInput = document.getElementById("server");
   const titleInput = document.getElementById("title");
-  const textInput = document.getElementById("text");
   const urlInput = document.getElementById("url");
   const status = document.getElementById("status");
   const result = document.getElementById("result");
@@ -126,11 +122,12 @@
     const title = data.title || "";
     const text = data.text || "";
     const originalUrl = data.url || "";
+
+    // Google MapsがURLを共有テキスト内に含める場合にも対応
     const match = text.match(/https?:\/\/[^\s]+/);
     const sharedUrl = originalUrl || (match ? match[0] : "");
 
     titleInput.value = title;
-    textInput.value = text;
     urlInput.value = sharedUrl;
 
     clearCoordinates();
