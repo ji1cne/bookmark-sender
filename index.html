@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <link rel="manifest" href="./manifest.json">
+  <title>Navit Bookmark Sender</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #101820;
+      color: white;
+      margin: 0;
+      padding: 24px;
+    }
+    h1 { font-size: 24px; }
+    .card {
+      background: #202d38;
+      padding: 18px;
+      border-radius: 12px;
+      margin-top: 18px;
+    }
+    label { display: block; margin-top: 16px; }
+    input, textarea {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      border-radius: 8px;
+      border: 1px solid #607080;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 20px;
+      border: 0;
+      border-radius: 8px;
+      background: #20a875;
+      color: white;
+      font-size: 17px;
+    }
+    .small { color: #b8c5ce; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Navit Bookmark Sender</h1>
+  <p class="small">Google Maps共有データ受信テスト</p>
+
+  <div class="card">
+    <label>地点名</label>
+    <input id="title" placeholder="地点名">
+
+    <label>共有テキスト</label>
+    <textarea id="text" rows="3"></textarea>
+
+    <label>共有URL</label>
+    <textarea id="url" rows="3"></textarea>
+
+    <button id="test">受信データを確認</button>
+    <p id="status" class="small">共有データ待機中</p>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./service-worker.js");
+    }
+
+    function showData(data) {
+      document.getElementById("title").value = data.title || "";
+      document.getElementById("text").value = data.text || "";
+      document.getElementById("url").value = data.url || "";
+      document.getElementById("status").textContent =
+        "共有データを受信しました！";
+    }
+
+    navigator.serviceWorker?.addEventListener("message", event => {
+      if (event.data?.type === "SHARED_DATA") {
+        showData(event.data.data);
+      }
+    });
+
+    document.getElementById("test").addEventListener("click", () => {
+      const data = {
+        title: document.getElementById("title").value,
+        text: document.getElementById("text").value,
+        url: document.getElementById("url").value
+      };
+      showData(data);
+    });
+  </script>
+</body>
+</html>
